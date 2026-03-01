@@ -2,14 +2,17 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"payment-api/handlers"
 	"payment-api/middleware"
+	"payment-api/ws"
 
 	"github.com/gin-gonic/gin"
 )
 
-func Setup(r *gin.Engine) {
+func Setup(r *gin.Engine, hub *ws.Hub) {
+	r.Use(middleware.RateLimit(120, time.Minute))
 	r.GET("/", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Payment API",
@@ -22,6 +25,7 @@ func Setup(r *gin.Engine) {
 	})
 	r.GET("/auth/token", handlers.IssueToken)
 	r.POST("/auth/token", handlers.IssueToken)
+	r.GET("/ws", handlers.WSHandler(hub))
 	r.POST("/webhook", handlers.Webhook)
 
 	v1 := r.Group("/api/v1")

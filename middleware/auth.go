@@ -1,9 +1,10 @@
 package middleware
 
 import (
-	"net/http"
 	"os"
 	"strings"
+
+	"payment-api/internal/response"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -14,33 +15,38 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+func ParseToken(tokenString string) (*jwt.Token, *Claims, error) {
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		secret = "dev-secret-change-in-production"
+	}
+	claims := &Claims{}
+	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+		return []byte(secret), nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return token, claims, nil
+}
+
 func AuthRequired() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		auth := c.GetHeader("Authorization")
 		if auth == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "missing Authorization header"})
-			c.Abort()
+			response.Unauthorized(c)
 			return
 		}
 		parts := strings.SplitN(auth, " ", 2)
 		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid Authorization format"})
-			c.Abort()
+			response.Unauthorized(c)
 			return
 		}
-		secret := os.Getenv("JWT_SECRET")
-		if secret == "" {
-			secret = "dev-secret-change-in-production"
-		}
-		token, err := jwt.ParseWithClaims(parts[1], &Claims{}, func(t *jwt.Token) (interface{}, error) {
-			return []byte(secret), nil
-		})
+		token, claims, err := ParseToken(parts[1])
 		if err != nil || !token.Valid {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
-			c.Abort()
+			response.Unauthorized(c)
 			return
 		}
-		claims, _ := token.Claims.(*Claims)
 		c.Set("user_id", claims.Subject)
 		c.Next()
 	}

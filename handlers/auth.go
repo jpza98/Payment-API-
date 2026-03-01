@@ -5,6 +5,7 @@ import (
 	"os"
 	"time"
 
+	"payment-api/internal/response"
 	"payment-api/middleware"
 
 	"github.com/gin-gonic/gin"
@@ -43,7 +44,7 @@ func IssueToken(c *gin.Context) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	tokenString, err := token.SignedString([]byte(secret))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to sign token"})
+		response.Internal(c)
 		return
 	}
 	c.JSON(http.StatusOK, TokenResponse{
